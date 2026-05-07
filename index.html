@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DonDive — Diving Conditions</title>
+  <meta name="description" content="Live diving conditions — swell forecasts, Wellington harbour webcams, and Tora–Martinborough weather." />
+  <style>
+    /* ═══ Design tokens ══════════════════════════════════════════════════ */
+    :root {
+      --bg:         oklch(12% 0.020 230);
+      --surface:    oklch(17% 0.025 230);
+      --surface-2:  oklch(22% 0.030 230);
+      --border:     oklch(30% 0.025 230);
+      --accent:     oklch(62% 0.200 220);
+      --accent-2:   oklch(70% 0.150 160);
+      --text:       oklch(93% 0.010 230);
+      --text-muted: oklch(62% 0.018 230);
+
+      --r-sm: 8px;
+      --r-md: 14px;
+
+      --gap-xs: clamp(0.25rem, 0.5vw,  0.5rem);
+      --gap-sm: clamp(0.5rem,  1vw,    1rem);
+      --gap-md: clamp(1rem,    2vw,    2rem);
+      --gap-lg: clamp(1.5rem,  3vw,    3.5rem);
+
+      --fs-xs:  clamp(0.7rem,  1.2vw,  0.8rem);
+      --fs-sm:  clamp(0.8rem,  1.5vw,  0.9rem);
+      --fs-md:  clamp(0.875rem,2vw,    1rem);
+      --fs-lg:  clamp(1rem,    2.5vw,  1.2rem);
+      --fs-xl:  clamp(1.2rem,  3vw,    1.6rem);
+    }
+
+    /* ═══ Reset ══════════════════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html  { scroll-behavior: smooth; color-scheme: dark; }
+    body  {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      font-size: var(--fs-md);
+      line-height: 1.6;
+      min-height: 100dvh;
+    }
+
+    /* ═══ Scrollbar ══════════════════════════════════════════════════════ */
+    ::-webkit-scrollbar          { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track    { background: var(--bg); }
+    ::-webkit-scrollbar-thumb    { background: var(--border); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    /* ═══ Header ═════════════════════════════════════════════════════════ */
+    .site-header {
+      position: sticky; top: 0; z-index: 100;
+      background: color-mix(in oklch, var(--surface) 85%, transparent);
+      backdrop-filter: blur(14px) saturate(1.4);
+      border-bottom: 1px solid var(--border);
+      padding: var(--gap-sm) var(--gap-md);
+    }
+    .header-inner {
+      max-width: 1920px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--gap-md); flex-wrap: wrap;
+    }
+    .logo {
+      display: flex; align-items: center; gap: var(--gap-xs);
+      color: var(--accent); font-size: var(--fs-xl);
+      font-weight: 800; letter-spacing: -0.03em; text-decoration: none;
+    }
+    .header-right { display: flex; align-items: center; gap: var(--gap-sm); }
+    #last-updated { font-size: var(--fs-xs); color: var(--text-muted); }
+
+    .btn-refresh {
+      display: inline-flex; align-items: center; gap: var(--gap-xs);
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--r-sm); color: var(--text); cursor: pointer;
+      font: inherit; font-size: var(--fs-sm); padding: 0.35em 0.85em;
+      transition: background 0.2s, border-color 0.2s, transform 0.1s;
+    }
+    .btn-refresh:hover   { background: var(--accent); border-color: transparent; }
+    .btn-refresh:active  { transform: scale(0.96); }
+    .btn-refresh svg     { transition: transform 0.6s; }
+    .btn-refresh.spinning svg { animation: spin 0.7s linear infinite; }
+
+    /* ═══ Page layout ════════════════════════════════════════════════════ */
+    .page {
+      max-width: 1920px; margin: 0 auto;
+      padding: var(--gap-md);
+      display: grid; gap: var(--gap-md);
+    }
+    /* Side-by-side webcams + Tora on wide screens */
+    @media (min-width: 1100px) {
+      .side-by-side {
+        display: grid;
+        grid-template-columns: 3fr 2fr;
+        gap: var(--gap-md);
+        align-items: start;
+      }
+    }
+
+    /* ═══ Cards ══════════════════════════════════════════════════════════ */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r-md); overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--gap-sm); flex-wrap: wrap;
+      padding: var(--gap-sm) var(--gap-md);
+      background: var(--surface-2); border-bottom: 1px solid var(--border);
+    }
+    .card-title {
+      display: flex; align-items: center; gap: var(--gap-xs);
+      font-size: var(--fs-lg); font-weight: 700;
+    }
+    .badge {
+      font-size: var(--fs-xs); color: var(--text-muted);
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 999px; padding: 2px 10px; white-space: nowrap;
+    }
+    .card-body { padding: var(--gap-md); flex: 1; }
+
+    /* ═══ Live dot ═══════════════════════════════════════════════════════ */
+    .live-dot {
+      display: inline-block; width: 8px; height: 8px;
+      background: var(--accent-2); border-radius: 50%;
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+
+    /* ═══ States (loading / error / fallback) ════════════════════════════ */
+    .state {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: var(--gap-sm);
+      min-height: 180px; color: var(--text-muted); text-align: center;
+    }
+    .state a { color: var(--accent); text-underline-offset: 3px; }
+
+    .spinner {
+      width: 34px; height: 34px;
+      border: 3px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin 0.75s linear infinite;
+    }
+
+    /* ═══ Forecast — link card (primary) ════════════════════════════════ */
+    .forecast-link-card {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: var(--gap-md); text-align: center;
+      padding: var(--gap-lg) var(--gap-md);
+      background: linear-gradient(
+        135deg,
+        oklch(18% 0.04 220),
+        oklch(15% 0.03 200)
+      );
+      border-radius: var(--r-sm);
+      min-height: 260px;
+    }
+    .forecast-link-card .subtitle {
+      font-size: var(--fs-sm); color: var(--text-muted);
+      max-width: 480px; line-height: 1.5;
+    }
+    .forecast-tags {
+      display: flex; flex-wrap: wrap; gap: var(--gap-xs);
+      justify-content: center;
+    }
+    .forecast-tag {
+      font-size: var(--fs-xs); padding: 3px 10px;
+      border-radius: 999px;
+      background: oklch(25% 0.04 220);
+      border: 1px solid oklch(35% 0.05 220);
+      color: oklch(78% 0.08 220);
+    }
+    .btn-open {
+      display: inline-flex; align-items: center; gap: var(--gap-xs);
+      padding: 0.6em 1.5em; font-size: var(--fs-lg); font-weight: 700;
+      background: var(--accent); color: #fff;
+      border: none; border-radius: var(--r-sm); cursor: pointer;
+      text-decoration: none;
+      transition: filter 0.2s, transform 0.1s;
+      box-shadow: 0 4px 20px oklch(62% 0.2 220 / 0.35);
+    }
+    .btn-open:hover  { filter: brightness(1.15); }
+    .btn-open:active { transform: scale(0.97); }
+
+    /* Extracted charts (if CORS proxy succeeds) */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+      gap: var(--gap-sm);
+    }
+    .chart-wrap {
+      background: #fff; border-radius: var(--r-sm); overflow: hidden;
+    }
+    .chart-wrap img { width: 100%; height: auto; display: block; }
+
+    /* ═══ Webcam grid ════════════════════════════════════════════════════ */
+    .webcam-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+      gap: var(--gap-sm);
+    }
+    .webcam-card {
+      container-type: inline-size;
+      background: var(--surface-2); border-radius: var(--r-sm);
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    .webcam-card img {
+      width: 100%; height: auto; display: block;
+      min-height: 140px; object-fit: cover; background: var(--bg);
+    }
+    .webcam-label {
+      padding: var(--gap-xs) var(--gap-sm);
+      font-size: var(--fs-xs); color: var(--text-muted);
+    }
+    /* Webcam link card (used when CORS proxy can't extract images) */
+    .webcam-link-card {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: var(--gap-md); text-align: center;
+      padding: var(--gap-lg) var(--gap-md);
+      background: linear-gradient(
+        135deg,
+        oklch(18% 0.035 200),
+        oklch(15% 0.025 220)
+      );
+      border-radius: var(--r-sm);
+      min-height: 260px;
+    }
+    .webcam-link-card .subtitle {
+      font-size: var(--fs-sm); color: var(--text-muted);
+      max-width: 420px; line-height: 1.5;
+    }
+    .webcam-tags {
+      display: flex; flex-wrap: wrap; gap: var(--gap-xs); justify-content: center;
+    }
+    .webcam-tag {
+      font-size: var(--fs-xs); padding: 3px 10px;
+      border-radius: 999px;
+      background: oklch(23% 0.04 200);
+      border: 1px solid oklch(33% 0.05 200);
+      color: oklch(76% 0.09 200);
+    }
+    .btn-open-secondary {
+      display: inline-flex; align-items: center; gap: var(--gap-xs);
+      padding: 0.55em 1.4em; font-size: var(--fs-lg); font-weight: 700;
+      background: oklch(55% 0.18 200); color: #fff;
+      border: none; border-radius: var(--r-sm); cursor: pointer;
+      text-decoration: none;
+      transition: filter 0.2s, transform 0.1s;
+      box-shadow: 0 4px 18px oklch(55% 0.18 200 / 0.35);
+    }
+    .btn-open-secondary:hover  { filter: brightness(1.15); }
+    .btn-open-secondary:active { transform: scale(0.97); }
+
+    /* ═══ Tora image ═════════════════════════════════════════════════════ */
+    #tora-img {
+      width: 100%; height: auto; display: block;
+      border-radius: var(--r-sm); background: var(--surface-2);
+    }
+
+    /* ═══ Utility ════════════════════════════════════════════════════════ */
+    .hidden { display: none !important; }
+    .fade-in { animation: fade-in 0.35s ease both; }
+    .icon    { flex-shrink: 0; }
+
+    /* ═══ Animations ═════════════════════════════════════════════════════ */
+    @keyframes spin  { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+    @keyframes fade-in {
+      from { opacity:0; transform:translateY(6px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ Header ═══════════════════════════════════════════════════════════ -->
+<header class="site-header">
+  <div class="header-inner">
+    <a href="#" class="logo" aria-label="DonDive home">
+      <svg class="icon" width="28" height="28" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+      DonDive
+    </a>
+    <div class="header-right">
+      <span id="last-updated" aria-live="polite"></span>
+      <button class="btn-refresh" id="refresh-btn" onclick="refreshAll()" aria-label="Refresh all data">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+          <path d="M21 3v5h-5"/>
+          <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+          <path d="M8 16H3v5"/>
+        </svg>
+        Refresh
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ Main ══════════════════════════════════════════════════════════════ -->
+<main class="page" id="main">
+
+  <!-- ── Swell & Weather Forecast ──────────────────────────────────────── -->
+  <section class="card" id="forecast-card" aria-labelledby="forecast-title">
+    <div class="card-head">
+      <h2 class="card-title" id="forecast-title">
+        <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+          <path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+          <path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+        </svg>
+        Swell &amp; Weather Forecast
+        <span class="live-dot" aria-hidden="true"></span>
+      </h2>
+      <span class="badge">SwellMap · ECMWF · Tora / Cape Palliser</span>
+    </div>
+    <div class="card-body" id="forecast-body">
+
+      <!-- Loading state -->
+      <div class="state" id="forecast-loading">
+        <div class="spinner" role="status" aria-label="Loading forecast"></div>
+        <span>Loading forecast charts…</span>
+      </div>
+
+      <!-- Extracted chart images (shown if proxy successfully finds images) -->
+      <div class="charts-grid hidden fade-in" id="forecast-charts"></div>
+
+      <!-- Default/fallback: prominent link card (shown when images can't be extracted) -->
+      <div class="forecast-link-card hidden" id="forecast-link">
+        <svg width="52" height="52" viewBox="0 0 24 24" fill="none"
+             stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+          <path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+          <path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+        </svg>
+        <p class="subtitle">
+          7-day boat forecast for <strong>Tora / Cape Palliser</strong> (41.3°S 174.9°E) —
+          wind, wave height, swell period &amp; direction, rain, and more.
+          Powered by ECMWF via SwellMap.
+        </p>
+        <div class="forecast-tags" aria-label="Chart types available">
+          <span class="forecast-tag">Wind Speed &amp; Direction</span>
+          <span class="forecast-tag">Wave Height</span>
+          <span class="forecast-tag">Swell Period</span>
+          <span class="forecast-tag">Swell Direction</span>
+          <span class="forecast-tag">Precipitation</span>
+          <span class="forecast-tag">Sea Temperature</span>
+        </div>
+        <a class="btn-open"
+           href="https://www.swellmap.com/boat-forecasts/new-zealand/on-demand?lon=174.854&lat=-41.347&dataset=ECMWF"
+           target="_blank" rel="noopener noreferrer"
+           aria-label="Open full forecast on SwellMap (opens in new tab)">
+          View Full Forecast
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+            <polyline points="15 3 21 3 21 9"/>
+            <line x1="10" y1="14" x2="21" y2="3"/>
+          </svg>
+        </a>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ── Webcams + Tora side-by-side on wide screens ─────────────────── -->
+  <div class="side-by-side">
+
+    <!-- Wellington Harbour Webcams -->
+    <section class="card" id="webcams-card" aria-labelledby="webcams-title">
+      <div class="card-head">
+        <h2 class="card-title" id="webcams-title">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3"/>
+          </svg>
+          Wellington Harbour Webcams
+          <span class="live-dot" aria-hidden="true"></span>
+        </h2>
+        <span class="badge">GW · Harbour Entrance</span>
+      </div>
+      <div class="card-body">
+
+        <div class="state" id="webcams-loading">
+          <div class="spinner" role="status" aria-label="Loading webcams"></div>
+          <span>Fetching webcam images…</span>
+        </div>
+
+        <!-- Extracted images (shown if CORS proxy works) -->
+        <div class="webcam-grid hidden fade-in" id="webcam-grid"></div>
+
+        <!-- Link card fallback (shown when images can't be extracted) -->
+        <div class="webcam-link-card hidden" id="webcams-link">
+          <svg width="52" height="52" viewBox="0 0 24 24" fill="none"
+               stroke="oklch(65% 0.18 200)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3"/>
+          </svg>
+          <p class="subtitle">
+            Live webcam feeds of the <strong>Wellington Harbour Entrance</strong> —
+            Barrett Reef, Point Halswell, and the harbour approach.
+            Maintained by Greater Wellington Regional Council.
+          </p>
+          <div class="webcam-tags" aria-label="Camera locations">
+            <span class="webcam-tag">Barrett Reef</span>
+            <span class="webcam-tag">Point Halswell</span>
+            <span class="webcam-tag">Harbour Approach</span>
+            <span class="webcam-tag">Channel View</span>
+          </div>
+          <a class="btn-open-secondary"
+             href="https://www.gw.govt.nz/environment/harbours-and-coasts/wellington-harbour-entrance-webcams-and-radio/"
+             target="_blank" rel="noopener noreferrer"
+             aria-label="View Wellington harbour webcams on GW website (opens in new tab)">
+            View Live Webcams
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+          </a>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Tora–Martinborough -->
+    <section class="card" id="tora-card" aria-labelledby="tora-title">
+      <div class="card-head">
+        <h2 class="card-title" id="tora-title">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+          Tora–Martinborough
+          <span class="live-dot" aria-hidden="true"></span>
+        </h2>
+        <span class="badge">MyNetwork · Live</span>
+      </div>
+      <div class="card-body">
+        <img
+          id="tora-img"
+          src="https://mynetwork.co.nz/Sites/Tora-martinborough.jpg"
+          alt="Tora–Martinborough live conditions"
+          loading="lazy"
+        />
+        <div class="state hidden" id="tora-error">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <circle cx="9" cy="9" r="2"/>
+            <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+          </svg>
+          <p>Image currently unavailable.</p>
+          <a href="https://mynetwork.co.nz/Sites/Tora-martinborough.jpg"
+             target="_blank" rel="noopener noreferrer">Open directly →</a>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /.side-by-side -->
+
+</main>
+
+<script>
+'use strict';
+
+/* ─── URLs ─────────────────────────────────────────────────────────────── */
+const SWELLMAP_URL = 'https://www.swellmap.com/boat-forecasts/new-zealand/on-demand?lon=174.854&lat=-41.347&dataset=ECMWF';
+const GW_URL       = 'https://www.gw.govt.nz/environment/harbours-and-coasts/wellington-harbour-entrance-webcams-and-radio/';
+const TORA_URL     = 'https://mynetwork.co.nz/Sites/Tora-martinborough.jpg';
+
+/* CORS proxies — raced concurrently so slowest never blocks */
+const PROXIES = [
+  u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+  u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+  u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+];
+
+/* Regex for assets that are clearly not useful photos/charts */
+const NON_CONTENT_ASSET_RE = /\.(svg|gif|ico|woff2?|ttf|eot|mp4|webm)(\?|$)/i;
+const NON_CONTENT_NAME_RE  = /sprite|logo|icon|pixel|spacer|blank|track|badge|avatar|button/i;
+
+/* Keywords that identify SwellMap chart images */
+const FORECAST_KEYWORDS_RE = /chart|forecast|graph|wave|wind|swell|rain|temp|ocean|sea|surf/;
+
+const REFRESH_MAIN  = 10 * 60 * 1000;  // 10 min
+const REFRESH_TORA  =  5 * 60 * 1000;  //  5 min
+const PROXY_TIMEOUT = 10_000;           // ms per proxy attempt
+
+/* ─── Helpers ───────────────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+const show = id => $(id)?.classList.remove('hidden');
+const hide = id => $(id)?.classList.add('hidden');
+
+/**
+ * Race all CORS proxies concurrently; return the first successful HTML body,
+ * or null if every proxy fails or times out.
+ */
+async function fetchViaProxy(url) {
+  const attempts = PROXIES.map(async makeProxy => {
+    const res = await fetch(makeProxy(url), { signal: AbortSignal.timeout(PROXY_TIMEOUT) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.text();
+  });
+
+  /* Promise.any resolves with the first fulfilled promise */
+  try {
+    return await Promise.any(attempts);
+  } catch {
+    return null; // all proxies failed
+  }
+}
+
+function resolveUrl(src, base) {
+  if (!src) return null;
+  try {
+    if (/^https?:\/\//.test(src)) return src;
+    if (src.startsWith('//'))     return 'https:' + src;
+    return new URL(src, base).href;
+  } catch { return null; }
+}
+
+function isUsableImage(img, src) {
+  if (!src) return false;
+  if (NON_CONTENT_ASSET_RE.test(src))  return false;
+  if (NON_CONTENT_NAME_RE.test(src))   return false;
+  const w = parseInt(img.getAttribute('width')  || '0', 10);
+  const h = parseInt(img.getAttribute('height') || '0', 10);
+  if ((w > 0 && w < 80) || (h > 0 && h < 80)) return false;
+  return true;
+}
+
+function updateTimestamp() {
+  const el = $('last-updated');
+  if (el) el.textContent = 'Updated ' +
+    new Date().toLocaleTimeString('en-NZ', { hour: '2-digit', minute: '2-digit' });
+}
+
+/* ─── Forecast (SwellMap) ───────────────────────────────────────────────── */
+async function loadForecast() {
+  hide('forecast-charts');
+  hide('forecast-link');
+  show('forecast-loading');
+
+  /* Try extracting chart images via CORS proxy (works if page is server-rendered) */
+  const html = await fetchViaProxy(SWELLMAP_URL);
+  if (html) {
+    const doc    = new DOMParser().parseFromString(html, 'text/html');
+    const charts = [...doc.querySelectorAll('img')].reduce((acc, img) => {
+      const raw = img.getAttribute('data-src') || img.getAttribute('src') || '';
+      const src = resolveUrl(raw, SWELLMAP_URL);
+      if (!isUsableImage(img, src)) return acc;
+      const haystack = (src + ' ' + (img.alt || '') + ' ' + (img.className || '')).toLowerCase();
+      if (FORECAST_KEYWORDS_RE.test(haystack)) {
+        acc.push({ src, alt: img.alt || 'Forecast chart' });
+      }
+      return acc;
+    }, []);
+
+    if (charts.length > 0) {
+      const grid = $('forecast-charts');
+      grid.innerHTML = '';
+      charts.forEach(({ src, alt }) => {
+        const wrap = Object.assign(document.createElement('div'), { className: 'chart-wrap' });
+        const el   = new Image();
+        el.src     = src; el.alt = alt; el.loading = 'lazy';
+        el.onerror = () => wrap.remove();
+        wrap.appendChild(el); grid.appendChild(wrap);
+      });
+      hide('forecast-loading');
+      show('forecast-charts');
+      return;
+    }
+  }
+
+  /* Always fall back to the link card — SwellMap blocks iframes via X-Frame-Options */
+  hide('forecast-loading');
+  show('forecast-link');
+}
+
+/* ─── Webcams (GW) ──────────────────────────────────────────────────────── */
+async function loadWebcams() {
+  hide('webcam-grid');
+  hide('webcams-link');
+  show('webcams-loading');
+
+  /* Try CORS proxy to extract images directly from the GW page */
+  const html = await fetchViaProxy(GW_URL);
+  if (html) {
+    const doc  = new DOMParser().parseFromString(html, 'text/html');
+    const imgs = [...doc.querySelectorAll('img')].reduce((acc, img) => {
+      const raw = img.getAttribute('data-src') || img.getAttribute('src') || '';
+      const src = resolveUrl(raw, GW_URL);
+      if (isUsableImage(img, src)) acc.push({ src, alt: img.alt || img.title || '' });
+      return acc;
+    }, []);
+
+    if (imgs.length > 0) {
+      const grid = $('webcam-grid');
+      grid.innerHTML = '';
+      // Track remaining loads: start at total, decrement on load OR error.
+      // When it reaches 0 with nothing visible, show the link card instead.
+      let pending  = imgs.length;
+      let visible  = 0;
+      const onSettle = (loaded) => {
+        if (loaded) visible++;
+        if (--pending === 0 && visible === 0) showWebcamsLink();
+      };
+      imgs.forEach(({ src, alt }, i) => {
+        const card  = document.createElement('div');
+        card.className = 'webcam-card fade-in';
+        card.style.animationDelay = `${i * 50}ms`;
+        const img   = new Image();
+        img.src     = src; img.alt = alt || `Camera ${i + 1}`;
+        img.loading = 'lazy';
+        img.onerror = () => { card.remove(); onSettle(false); };
+        img.onload  = () => onSettle(true);
+        const lbl   = Object.assign(document.createElement('div'),
+          { className: 'webcam-label', textContent: alt || `Camera ${i + 1}` });
+        card.append(img, lbl);
+        grid.appendChild(card);
+      });
+      hide('webcams-loading');
+      show('webcam-grid');
+      return;
+    }
+  }
+
+  /* Fall back to the link card — GW blocks iframes via X-Frame-Options */
+  hide('webcams-loading');
+  showWebcamsLink();
+}
+
+function showWebcamsLink() {
+  hide('webcam-grid');
+  show('webcams-link');
+}
+
+/* ─── Tora ──────────────────────────────────────────────────────────────── */
+function refreshTora() {
+  const img = $('tora-img');
+  if (!img) return;
+  const url = new URL(TORA_URL);
+  url.searchParams.set('_t', Date.now()); // bust cache
+  img.onerror = () => { img.classList.add('hidden'); show('tora-error'); };
+  img.onload  = () => { img.classList.remove('hidden'); hide('tora-error'); };
+  img.src = url.toString();
+}
+
+/* ─── Refresh all ───────────────────────────────────────────────────────── */
+async function refreshAll() {
+  const btn = $('refresh-btn');
+  btn?.classList.add('spinning');
+  await Promise.all([ loadForecast(), loadWebcams(), Promise.resolve(refreshTora()) ]);
+  updateTimestamp();
+  btn?.classList.remove('spinning');
+}
+
+/* ─── Timers & Visibility ───────────────────────────────────────────────── */
+const timerMain = setInterval(refreshAll,  REFRESH_MAIN);
+const timerTora = setInterval(refreshTora, REFRESH_TORA);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshAll();
+});
+
+window.addEventListener('pagehide', () => {
+  clearInterval(timerMain);
+  clearInterval(timerTora);
+});
+
+/* ─── Boot ──────────────────────────────────────────────────────────────── */
+refreshAll();
+</script>
+</body>
+</html>
