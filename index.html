@@ -120,7 +120,20 @@
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 999px; padding: 2px 10px; white-space: nowrap;
     }
+    .card-link {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: var(--fs-xs); color: var(--text-muted);
+      text-decoration: none; white-space: nowrap;
+      transition: color 0.15s;
+    }
+    .card-link:hover { color: var(--accent); }
     .card-body { padding: var(--gap-md); flex: 1; }
+    #forecast-iframe {
+      display: block; width: 100%;
+      height: clamp(500px, 75vh, 900px);
+      border: none; border-radius: var(--r-sm);
+      background: var(--surface-2);
+    }
 
     /* ═══ Live dot ═══════════════════════════════════════════════════════ */
     .live-dot {
@@ -205,7 +218,10 @@
       container-type: inline-size;
       background: var(--surface-2); border-radius: var(--r-sm);
       overflow: hidden; border: 1px solid var(--border);
+      cursor: zoom-in;
+      transition: border-color 0.2s, transform 0.15s;
     }
+    .webcam-card:hover { border-color: var(--accent); transform: scale(1.02); }
     .webcam-card img {
       width: 100%; height: auto; display: block;
       min-height: 140px; object-fit: cover; background: var(--bg);
@@ -214,6 +230,47 @@
       padding: var(--gap-xs) var(--gap-sm);
       font-size: var(--fs-xs); color: var(--text-muted);
     }
+
+    /* ── Lightbox ──────────────────────────────────────────────────────── */
+    #lightbox {
+      display: none;
+      position: fixed; inset: 0; z-index: 200;
+      background: oklch(5% 0.01 230 / 0.92);
+      align-items: center; justify-content: center;
+      cursor: zoom-out;
+      padding: var(--gap-md);
+    }
+    #lightbox.open { display: flex; }
+    #lightbox-img {
+      max-width: 100%; max-height: 90dvh;
+      border-radius: var(--r-md);
+      box-shadow: 0 8px 60px oklch(0% 0 0 / 0.7);
+      cursor: default;
+      animation: lb-in 0.18s ease;
+    }
+    @keyframes lb-in {
+      from { opacity: 0; transform: scale(0.93); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+    #lightbox-label {
+      position: fixed; bottom: var(--gap-md); left: 50%; transform: translateX(-50%);
+      background: oklch(15% 0.02 230 / 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      padding: 0.35em 1em;
+      font-size: var(--fs-sm); color: var(--text-muted);
+      pointer-events: none;
+    }
+    #lightbox-close {
+      position: fixed; top: var(--gap-md); right: var(--gap-md);
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 50%; width: 2.4rem; height: 2.4rem;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--text);
+      transition: background 0.15s;
+    }
+    #lightbox-close:hover { background: var(--accent); }
     /* Webcam link card (used when CORS proxy can't extract images) */
     .webcam-link-card {
       display: flex; flex-direction: column;
@@ -272,6 +329,54 @@
       from { opacity:0; transform:translateY(6px); }
       to   { opacity:1; transform:translateY(0); }
     }
+    /* ═══ History bar ══════════════════════════════════════════════════════════ */
+    .hbar {
+      display: flex; align-items: center; gap: var(--gap-xs); flex-wrap: wrap;
+      padding: var(--gap-xs) var(--gap-md);
+      background: oklch(14% 0.025 230);
+      border-bottom: 1px solid var(--border);
+    }
+    .hbar-btn {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--r-sm); color: var(--text); cursor: pointer;
+      font: inherit; font-size: var(--fs-sm); padding: 0.28em 0.7em;
+      transition: background 0.15s; user-select: none;
+    }
+    .hbar-btn:hover { background: var(--accent); border-color: transparent; color: #fff; }
+    .hbar input[type="date"],
+    .hbar select {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--r-sm); color: var(--text); font: inherit;
+      font-size: var(--fs-sm); padding: 0.28em 0.5em; cursor: pointer;
+    }
+    .hbar-utc { font-size: var(--fs-xs); color: var(--text-muted); }
+    .hbar-spacer { flex: 1; }
+    .hbar-live {
+      background: none; border: 1px solid var(--accent-2);
+      border-radius: var(--r-sm); color: var(--accent-2); cursor: pointer;
+      font: inherit; font-size: var(--fs-sm); padding: 0.28em 0.85em;
+      transition: background 0.15s; white-space: nowrap;
+    }
+    .hbar-live:hover { background: var(--accent-2); color: #fff; }
+    .btn-history {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: var(--fs-xs); color: var(--text-muted);
+      background: none; border: 1px solid var(--border);
+      border-radius: 999px; padding: 2px 10px; cursor: pointer;
+      white-space: nowrap; font-family: inherit;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .btn-history:hover { color: var(--accent); border-color: var(--accent); }
+    .btn-history.active {
+      color: var(--accent); border-color: var(--accent);
+      background: oklch(62% 0.2 220 / 0.12);
+    }
+    .history-not-found {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 160px; color: var(--text-muted);
+      font-size: var(--fs-sm); text-align: center;
+      background: var(--surface-2); border-radius: var(--r-sm);
+    }
   </style>
 </head>
 <body>
@@ -305,6 +410,18 @@
   </div>
 </header>
 
+<!-- ── Lightbox ─────────────────────────────────────────────────────────── -->
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged webcam image">
+  <button id="lightbox-close" aria-label="Close">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+  </button>
+  <img id="lightbox-img" src="" alt="" />
+  <div id="lightbox-label"></div>
+</div>
+
 <!-- ═══ Main ══════════════════════════════════════════════════════════════ -->
 <main class="page" id="main">
 
@@ -323,55 +440,32 @@
         <span class="live-dot" aria-hidden="true"></span>
       </h2>
       <span class="badge">SwellMap · ECMWF · Tora / Cape Palliser</span>
+      <a class="card-link" href="https://www.swellmap.com/boat-forecasts/new-zealand/on-demand?lon=174.854&lat=-41.347&dataset=ECMWF" target="_blank" rel="noopener noreferrer" aria-label="Open SwellMap in new tab">
+        swellmap.com
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      </a>
+      <button class="btn-history" id="forecast-history-btn" aria-label="Browse SwellMap history">⏱ History</button>
+    </div>
+    <div class="hbar hidden" id="forecast-hbar">
+      <button class="hbar-btn" id="forecast-prev" title="15 minutes earlier">◄</button>
+      <input type="date" id="forecast-date">
+      <select id="forecast-time"></select>
+      <span class="hbar-utc">UTC</span>
+      <button class="hbar-btn" id="forecast-next" title="15 minutes later">►</button>
+      <div class="hbar-spacer"></div>
+      <button class="hbar-live" id="forecast-live-btn">● Live</button>
     </div>
     <div class="card-body" id="forecast-body">
-
-      <!-- Loading state -->
-      <div class="state" id="forecast-loading">
-        <div class="spinner" role="status" aria-label="Loading forecast"></div>
-        <span>Loading forecast charts…</span>
-      </div>
-
-      <!-- Extracted chart images (shown if proxy successfully finds images) -->
-      <div class="charts-grid hidden fade-in" id="forecast-charts"></div>
-
-      <!-- Default/fallback: prominent link card (shown when images can't be extracted) -->
-      <div class="forecast-link-card hidden" id="forecast-link">
-        <svg width="52" height="52" viewBox="0 0 24 24" fill="none"
-             stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
-             aria-hidden="true">
-          <path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
-          <path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
-          <path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
-        </svg>
-        <p class="subtitle">
-          7-day boat forecast for <strong>Tora / Cape Palliser</strong> (41.3°S 174.9°E) —
-          wind, wave height, swell period &amp; direction, rain, and more.
-          Powered by ECMWF via SwellMap.
-        </p>
-        <div class="forecast-tags" aria-label="Chart types available">
-          <span class="forecast-tag">Wind Speed &amp; Direction</span>
-          <span class="forecast-tag">Wave Height</span>
-          <span class="forecast-tag">Swell Period</span>
-          <span class="forecast-tag">Swell Direction</span>
-          <span class="forecast-tag">Precipitation</span>
-          <span class="forecast-tag">Sea Temperature</span>
-        </div>
-        <a class="btn-open"
-           href="https://www.swellmap.com/boat-forecasts/new-zealand/on-demand?lon=174.854&lat=-41.347&dataset=ECMWF"
-           target="_blank" rel="noopener noreferrer"
-           aria-label="Open full forecast on SwellMap (opens in new tab)">
-          View Full Forecast
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
-               aria-hidden="true">
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-            <polyline points="15 3 21 3 21 9"/>
-            <line x1="10" y1="14" x2="21" y2="3"/>
-          </svg>
-        </a>
-      </div>
-
+      <iframe
+        id="forecast-iframe"
+        src="https://www.swellmap.com/boat-forecasts/new-zealand/on-demand?lon=174.854&lat=-41.347&dataset=ECMWF"
+        title="SwellMap 7-day boat forecast for Tora / Cape Palliser"
+        loading="lazy"
+        allowfullscreen
+      ></iframe>
+      <img id="forecast-history-img" class="hidden" src="" alt="SwellMap historical screenshot"
+           style="width:100%;height:auto;display:block;border-radius:var(--r-sm);">
+      <div class="history-not-found hidden" id="forecast-history-404">No screenshot captured for this time.</div>
     </div>
   </section>
 
@@ -392,6 +486,20 @@
           <span class="live-dot" aria-hidden="true"></span>
         </h2>
         <span class="badge">GW · Harbour Entrance</span>
+        <a class="card-link" href="https://www.gw.govt.nz/environment/harbours-and-coasts/wellington-harbour-entrance-webcams-and-radio/" target="_blank" rel="noopener noreferrer" aria-label="Open GW webcams page in new tab">
+          gw.govt.nz
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </a>
+        <button class="btn-history" id="webcams-history-btn" aria-label="Browse webcam history">⏱ History</button>
+      </div>
+      <div class="hbar hidden" id="webcams-hbar">
+        <button class="hbar-btn" id="webcams-prev" title="15 minutes earlier">◄</button>
+        <input type="date" id="webcams-date">
+        <select id="webcams-time"></select>
+        <span class="hbar-utc">UTC</span>
+        <button class="hbar-btn" id="webcams-next" title="15 minutes later">►</button>
+        <div class="hbar-spacer"></div>
+        <button class="hbar-live" id="webcams-live-btn">● Live</button>
       </div>
       <div class="card-body">
 
@@ -400,8 +508,12 @@
           <span>Fetching webcam images…</span>
         </div>
 
-        <!-- Extracted images (shown if CORS proxy works) -->
+        <!-- Live images -->
         <div class="webcam-grid hidden fade-in" id="webcam-grid"></div>
+
+        <!-- History images -->
+        <div class="webcam-grid hidden" id="webcams-history-grid"></div>
+        <div class="history-not-found hidden" id="webcams-history-404">No capture found for this time.</div>
 
         <!-- Link card fallback (shown when images can't be extracted) -->
         <div class="webcam-link-card hidden" id="webcams-link">
@@ -454,6 +566,20 @@
           <span class="live-dot" aria-hidden="true"></span>
         </h2>
         <span class="badge">MyNetwork · Live</span>
+        <a class="card-link" href="https://mynetwork.co.nz/Sites/Tora-martinborough.jpg" target="_blank" rel="noopener noreferrer" aria-label="Open Tora image directly in new tab">
+          mynetwork.co.nz
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </a>
+        <button class="btn-history" id="tora-history-btn" aria-label="Browse Tora history">⏱ History</button>
+      </div>
+      <div class="hbar hidden" id="tora-hbar">
+        <button class="hbar-btn" id="tora-prev" title="15 minutes earlier">◄</button>
+        <input type="date" id="tora-date">
+        <select id="tora-time"></select>
+        <span class="hbar-utc">UTC</span>
+        <button class="hbar-btn" id="tora-next" title="15 minutes later">►</button>
+        <div class="hbar-spacer"></div>
+        <button class="hbar-live" id="tora-live-btn">● Live</button>
       </div>
       <div class="card-body">
         <img
@@ -462,6 +588,9 @@
           alt="Tora–Martinborough live conditions"
           loading="lazy"
         />
+        <img id="tora-history-img" class="hidden" src="" alt="Tora historical image"
+             style="width:100%;height:auto;display:block;border-radius:var(--r-sm);">
+        <div class="history-not-found hidden" id="tora-history-404">No capture found for this time.</div>
         <div class="state hidden" id="tora-error">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none"
                stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
@@ -488,7 +617,99 @@
 const SWELLMAP_URL = 'https://www.swellmap.com/boat-forecasts/new-zealand/on-demand?lon=174.854&lat=-41.347&dataset=ECMWF';
 const GW_URL       = 'https://www.gw.govt.nz/environment/harbours-and-coasts/wellington-harbour-entrance-webcams-and-radio/';
 const TORA_URL     = 'https://mynetwork.co.nz/Sites/Tora-martinborough.jpg';
+/* ─── R2 Archive ───────────────────────────────────────────────────────────── */
+/* Set this to your R2 public domain once enabled in Cloudflare.
+   e.g.  'https://pub-xxx.r2.dev'  or  'https://images.yourdomain.com'
+   Leave empty to hide the History buttons. */
+const R2_PUBLIC_URL = 'https://pub-xxxxxxxx.r2.dev'; // ← replace with yours
 
+/* Key prefix format: YYYY/MM-DD/HH-MM  (all UTC, matching collector output) */
+class HistoryBrowser {
+  constructor(id, { onShow, onHide }) {
+    this.id = id;
+    this.onShow = onShow; // fn(prefix) — render archived content
+    this.onHide = onHide; // fn()       — restore live content
+    this._active = false;
+    this._ms = HistoryBrowser.snap(Date.now());
+
+    this._btn  = $(`${id}-history-btn`);
+    this._hbar = $(`${id}-hbar`);
+    this._di   = $(`${id}-date`);
+    this._sel  = $(`${id}-time`);
+
+    /* Build every 15-min time slot for the day */
+    for (let h = 0; h < 24; h++) {
+      for (let m = 0; m < 60; m += 15) {
+        const opt = document.createElement('option');
+        opt.value = h * 3600 + m * 60;
+        opt.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+        this._sel.appendChild(opt);
+      }
+    }
+
+    this._syncInputs();
+
+    this._btn.addEventListener('click',       () => this.toggle());
+    $(`${id}-prev`).addEventListener('click', () => this.step(-1));
+    $(`${id}-next`).addEventListener('click', () => this.step(+1));
+    $(`${id}-live-btn`).addEventListener('click', () => this.deactivate());
+    this._di.addEventListener('change',  () => this._inputsChanged());
+    this._sel.addEventListener('change', () => this._inputsChanged());
+  }
+
+  static snap(ms) {
+    const OFF = 8, STEP = 900;
+    const s = Math.floor(ms / 1000);
+    return (Math.floor((s - OFF) / STEP) * STEP + OFF) * 1000;
+  }
+
+  static prefix(ms) {
+    const d   = new Date(ms);
+    const pad = n => String(n).padStart(2, '0');
+    const day  = `${d.getUTCFullYear()}/${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;
+    const slot = `${pad(d.getUTCHours())}-${pad(d.getUTCMinutes())}`;
+    return { day, slot };  // e.g. { day: '2026/05-09', slot: '14-30' }
+  }
+
+  _syncInputs() {
+    const d   = new Date(this._ms);
+    const pad = n => String(n).padStart(2, '0');
+    this._di.value  = `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;
+    const secs = d.getUTCHours() * 3600 + Math.floor(d.getUTCMinutes() / 15) * 900;
+    this._sel.value = secs;
+  }
+
+  _inputsChanged() {
+    const [y, mo, day] = this._di.value.split('-').map(Number);
+    const secs = parseInt(this._sel.value, 10);
+    this._ms = HistoryBrowser.snap(Date.UTC(y, mo - 1, day) + secs * 1000);
+    if (this._active) this._show();
+  }
+
+  step(dir) {
+    this._ms = HistoryBrowser.snap(this._ms + dir * 900_000);
+    this._syncInputs();
+    if (this._active) this._show();
+  }
+
+  toggle() { this._active ? this.deactivate() : this.activate(); }
+
+  activate() {
+    this._active = true;
+    this._btn.classList.add('active');
+    this._hbar.classList.remove('hidden');
+    this._show();
+  }
+
+  deactivate() {
+    this._active = false;
+    this._btn.classList.remove('active');
+    this._hbar.classList.add('hidden');
+    this.onHide();
+  }
+
+  _show() { this.onShow(HistoryBrowser.prefix(this._ms)); }
+}
 /* CORS proxies — raced concurrently so slowest never blocks */
 const PROXIES = [
   u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
@@ -557,96 +778,78 @@ function updateTimestamp() {
 }
 
 /* ─── Forecast (SwellMap) ───────────────────────────────────────────────── */
-async function loadForecast() {
-  hide('forecast-charts');
-  hide('forecast-link');
-  show('forecast-loading');
-
-  /* Try extracting chart images via CORS proxy (works if page is server-rendered) */
-  const html = await fetchViaProxy(SWELLMAP_URL);
-  if (html) {
-    const doc    = new DOMParser().parseFromString(html, 'text/html');
-    const charts = [...doc.querySelectorAll('img')].reduce((acc, img) => {
-      const raw = img.getAttribute('data-src') || img.getAttribute('src') || '';
-      const src = resolveUrl(raw, SWELLMAP_URL);
-      if (!isUsableImage(img, src)) return acc;
-      const haystack = (src + ' ' + (img.alt || '') + ' ' + (img.className || '')).toLowerCase();
-      if (FORECAST_KEYWORDS_RE.test(haystack)) {
-        acc.push({ src, alt: img.alt || 'Forecast chart' });
-      }
-      return acc;
-    }, []);
-
-    if (charts.length > 0) {
-      const grid = $('forecast-charts');
-      grid.innerHTML = '';
-      charts.forEach(({ src, alt }) => {
-        const wrap = Object.assign(document.createElement('div'), { className: 'chart-wrap' });
-        const el   = new Image();
-        el.src     = src; el.alt = alt; el.loading = 'lazy';
-        el.onerror = () => wrap.remove();
-        wrap.appendChild(el); grid.appendChild(wrap);
-      });
-      hide('forecast-loading');
-      show('forecast-charts');
-      return;
-    }
-  }
-
-  /* Always fall back to the link card — SwellMap blocks iframes via X-Frame-Options */
-  hide('forecast-loading');
-  show('forecast-link');
+function loadForecast() {
+  /* iframe src is set in HTML — nothing to do at runtime */
 }
 
 /* ─── Webcams (GW) ──────────────────────────────────────────────────────── */
+
+/* GW publishes a new set of images every 15 min under a Unix-timestamp path.
+   <img> loads don't require CORS headers, so we probe timestamps directly —
+   no third-party proxy needed. */
+const GW_CAM_BASE   = 'https://www.gw.govt.nz/assets/_webcam-captures-60';
+const GW_CAM_LABELS = [
+  'Beacon Hill – View 1', 'Beacon Hill – View 2', 'Beacon Hill – View 3',
+  'Beacon Hill – View 4', 'Beacon Hill – View 5', 'Beacon Hill – View 6',
+];
+
+function gwCamUrl(ts, n) {
+  return `${GW_CAM_BASE}/${ts}/beacon${n}_c1-${ts}.jpg`;
+}
+
+function checkImageLoads(src) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload  = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = src;
+  });
+}
+
+/* GW publishes images every 15 minutes (900 s).  Timestamps are offset +8 s
+   from 900-second boundaries (e.g. 1778146208 % 900 === 8).
+   Try the current window, then up to 5 previous windows (~75 min) as fallback. */
+async function findGwTimestamp() {
+  const STEP = 900, OFF = 8;
+  const base = Math.floor(Date.now() / 1000);
+  const current = Math.floor((base - OFF) / STEP) * STEP + OFF;
+  for (let i = 0; i <= 5; i++) {
+    const ts = current - i * STEP;
+    if (await checkImageLoads(gwCamUrl(ts, 1))) return ts;
+  }
+  return null;
+}
+
 async function loadWebcams() {
   hide('webcam-grid');
   hide('webcams-link');
   show('webcams-loading');
 
-  /* Try CORS proxy to extract images directly from the GW page */
-  const html = await fetchViaProxy(GW_URL);
-  if (html) {
-    const doc  = new DOMParser().parseFromString(html, 'text/html');
-    const imgs = [...doc.querySelectorAll('img')].reduce((acc, img) => {
-      const raw = img.getAttribute('data-src') || img.getAttribute('src') || '';
-      const src = resolveUrl(raw, GW_URL);
-      if (isUsableImage(img, src)) acc.push({ src, alt: img.alt || img.title || '' });
-      return acc;
-    }, []);
-
-    if (imgs.length > 0) {
-      const grid = $('webcam-grid');
-      grid.innerHTML = '';
-      // Track remaining loads: start at total, decrement on load OR error.
-      // When it reaches 0 with nothing visible, show the link card instead.
-      let pending  = imgs.length;
-      let visible  = 0;
-      const onSettle = (loaded) => {
-        if (loaded) visible++;
-        if (--pending === 0 && visible === 0) showWebcamsLink();
-      };
-      imgs.forEach(({ src, alt }, i) => {
-        const card  = document.createElement('div');
-        card.className = 'webcam-card fade-in';
-        card.style.animationDelay = `${i * 50}ms`;
-        const img   = new Image();
-        img.src     = src; img.alt = alt || `Camera ${i + 1}`;
-        img.loading = 'lazy';
-        img.onerror = () => { card.remove(); onSettle(false); };
-        img.onload  = () => onSettle(true);
-        const lbl   = Object.assign(document.createElement('div'),
-          { className: 'webcam-label', textContent: alt || `Camera ${i + 1}` });
-        card.append(img, lbl);
-        grid.appendChild(card);
-      });
-      hide('webcams-loading');
-      show('webcam-grid');
-      return;
+  const ts = await findGwTimestamp();
+  if (ts !== null) {
+    const grid = $('webcam-grid');
+    grid.innerHTML = '';
+    for (let n = 1; n <= 6; n++) {
+      const card = document.createElement('div');
+      card.className = 'webcam-card fade-in';
+      card.style.animationDelay = `${(n - 1) * 50}ms`;
+      const img = new Image();
+      img.src     = gwCamUrl(ts, n);
+      img.alt     = GW_CAM_LABELS[n - 1] || `Camera ${n}`;
+      img.loading = 'lazy';
+      img.onerror = () => card.remove();
+      const lbl = Object.assign(document.createElement('div'),
+        { className: 'webcam-label', textContent: GW_CAM_LABELS[n - 1] || `Camera ${n}` });
+      card.append(img, lbl);
+      card.addEventListener('click', () => openLightbox(img.src, lbl.textContent));
+      grid.appendChild(card);
     }
+    hide('webcams-loading');
+    show('webcam-grid');
+    return;
   }
 
-  /* Fall back to the link card — GW blocks iframes via X-Frame-Options */
+  /* Fall back to link card if no live timestamp found */
   hide('webcams-loading');
   showWebcamsLink();
 }
@@ -665,6 +868,98 @@ function refreshTora() {
   img.onerror = () => { img.classList.add('hidden'); show('tora-error'); };
   img.onload  = () => { img.classList.remove('hidden'); hide('tora-error'); };
   img.src = url.toString();
+}
+
+/* ─── Lightbox ─────────────────────────────────────────────────────────── */
+function openLightbox(src, label) {
+  $('lightbox-img').src = src;
+  $('lightbox-img').alt = label;
+  $('lightbox-label').textContent = label;
+  $('lightbox').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeLightbox() {
+  $('lightbox').classList.remove('open');
+  document.body.style.overflow = '';
+}
+$('lightbox').addEventListener('click', e => { if (e.target !== $('lightbox-img')) closeLightbox(); });
+$('lightbox-close').addEventListener('click', closeLightbox);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+/* ─── History browsers ───────────────────────────────────────────────────── */
+if (R2_PUBLIC_URL) {
+  new HistoryBrowser('forecast', {
+    onShow({ day, slot }) {
+      $('forecast-iframe').classList.add('hidden');
+      hide('forecast-history-404');
+      const img = $('forecast-history-img');
+      img.onload  = () => { img.classList.remove('hidden'); };
+      img.onerror = () => { img.classList.add('hidden'); show('forecast-history-404'); };
+      img.src = `${R2_PUBLIC_URL}/${day}/${slot}_swellmap.jpg`;
+    },
+    onHide() {
+      $('forecast-history-img').classList.add('hidden');
+      hide('forecast-history-404');
+      $('forecast-iframe').classList.remove('hidden');
+    },
+  });
+
+  new HistoryBrowser('webcams', {
+    onShow({ day, slot }) {
+      hide('webcam-grid');
+      hide('webcams-link');
+      hide('webcams-loading');
+      hide('webcams-history-404');
+      const grid = $('webcams-history-grid');
+      grid.innerHTML = '';
+      let found = 0;
+      for (let n = 1; n <= 6; n++) {
+        const card = document.createElement('div');
+        card.className = 'webcam-card fade-in';
+        card.style.animationDelay = `${(n-1)*50}ms`;
+        const img = new Image();
+        const lbl = Object.assign(document.createElement('div'), {
+          className: 'webcam-label',
+          textContent: GW_CAM_LABELS[n-1] || `Camera ${n}`,
+        });
+        img.alt     = lbl.textContent;
+        img.loading = 'lazy';
+        img.onerror = () => { card.remove(); if (--found <= 0 && grid.children.length === 0) show('webcams-history-404'); };
+        img.onload  = () => found++;
+        img.src     = `${R2_PUBLIC_URL}/${day}/${slot}_beacon${n}.jpg`;
+        card.append(img, lbl);
+        card.addEventListener('click', () => openLightbox(img.src, lbl.textContent));
+        grid.appendChild(card);
+      }
+      show('webcams-history-grid');
+    },
+    onHide() {
+      hide('webcams-history-grid');
+      hide('webcams-history-404');
+      loadWebcams();
+    },
+  });
+
+  new HistoryBrowser('tora', {
+    onShow({ day, slot }) {
+      $('tora-img').classList.add('hidden');
+      hide('tora-error');
+      hide('tora-history-404');
+      const img = $('tora-history-img');
+      img.onload  = () => img.classList.remove('hidden');
+      img.onerror = () => { img.classList.add('hidden'); show('tora-history-404'); };
+      img.src = `${R2_PUBLIC_URL}/${day}/${slot}_tora.jpg`;
+    },
+    onHide() {
+      $('tora-history-img').classList.add('hidden');
+      hide('tora-history-404');
+      $('tora-img').classList.remove('hidden');
+      refreshTora();
+    },
+  });
+} else {
+  /* R2 not configured — remove history buttons so they don't confuse users */
+  document.querySelectorAll('.btn-history').forEach(el => el.remove());
 }
 
 /* ─── Refresh all ───────────────────────────────────────────────────────── */
