@@ -315,6 +315,7 @@
     #tora-img {
       width: 100%; height: auto; display: block;
       border-radius: var(--r-sm); background: var(--surface-2);
+      cursor: zoom-in;
     }
 
     /* ═══ Utility ════════════════════════════════════════════════════════ */
@@ -565,9 +566,9 @@
           Tora–Martinborough
           <span class="live-dot" aria-hidden="true"></span>
         </h2>
-        <span class="badge">MyNetwork · Live</span>
-        <a class="card-link" href="https://mynetwork.co.nz/Sites/Tora-martinborough.jpg" target="_blank" rel="noopener noreferrer" aria-label="Open Tora image directly in new tab">
-          mynetwork.co.nz
+        <span class="badge">Martinborough Internet · Live</span>
+        <a class="card-link" href="https://www.martinborough.net.nz/tora-webcam" target="_blank" rel="noopener noreferrer" aria-label="Open Tora webcam page in new tab">
+          martinborough.net.nz
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
         </a>
         <button class="btn-history" id="tora-history-btn" aria-label="Browse Tora history">⏱ History</button>
@@ -584,7 +585,7 @@
       <div class="card-body">
         <img
           id="tora-img"
-          src="https://mynetwork.co.nz/Sites/Tora-martinborough.jpg"
+          src="https://webcams.teletronics.net.nz/Tora-martinborough.jpg"
           alt="Tora–Martinborough live conditions"
           loading="lazy"
         />
@@ -600,8 +601,8 @@
             <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
           </svg>
           <p>Image currently unavailable.</p>
-          <a href="https://mynetwork.co.nz/Sites/Tora-martinborough.jpg"
-             target="_blank" rel="noopener noreferrer">Open directly →</a>
+          <a href="https://www.martinborough.net.nz/tora-webcam"
+             target="_blank" rel="noopener noreferrer">Open webcam page →</a>
         </div>
       </div>
     </section>
@@ -616,7 +617,7 @@
 /* ─── URLs ─────────────────────────────────────────────────────────────── */
 const SWELLMAP_URL = 'https://www.swellmap.com/boat-forecasts/new-zealand/on-demand?lon=174.854&lat=-41.347&dataset=ECMWF';
 const GW_URL       = 'https://www.gw.govt.nz/environment/harbours-and-coasts/wellington-harbour-entrance-webcams-and-radio/';
-const TORA_URL     = 'https://mynetwork.co.nz/Sites/Tora-martinborough.jpg';
+const TORA_URL     = 'https://webcams.teletronics.net.nz/Tora-martinborough.jpg';
 /* ─── R2 Archive ───────────────────────────────────────────────────────────── */
 /* Set this to your R2 public domain once enabled in Cloudflare.
    e.g.  'https://pub-xxx.r2.dev'  or  'https://images.yourdomain.com'
@@ -712,9 +713,18 @@ class HistoryBrowser {
 }
 /* CORS proxies — raced concurrently so slowest never blocks */
 const PROXIES = [
-  u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-  u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
-  u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+  {
+    url: u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+    extract: res => res.text(),
+  },
+  {
+    url: u => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
+    extract: async res => {
+      const data = await res.json();
+      if (!data?.contents) throw new Error('Empty proxy response');
+      return data.contents;
+    },
+  },
 ];
 
 /* Regex for assets that are clearly not useful photos/charts */
@@ -726,7 +736,7 @@ const FORECAST_KEYWORDS_RE = /chart|forecast|graph|wave|wind|swell|rain|temp|oce
 
 const REFRESH_MAIN  = 10 * 60 * 1000;  // 10 min
 const REFRESH_TORA  =  5 * 60 * 1000;  //  5 min
-const PROXY_TIMEOUT = 10_000;           // ms per proxy attempt
+const PROXY_TIMEOUT =  8_000;          // ms per proxy attempt
 
 /* ─── Helpers ───────────────────────────────────────────────────────────── */
 const $ = id => document.getElementById(id);
@@ -738,10 +748,12 @@ const hide = id => $(id)?.classList.add('hidden');
  * or null if every proxy fails or times out.
  */
 async function fetchViaProxy(url) {
-  const attempts = PROXIES.map(async makeProxy => {
-    const res = await fetch(makeProxy(url), { signal: AbortSignal.timeout(PROXY_TIMEOUT) });
+  const attempts = PROXIES.map(async proxy => {
+    const res = await fetch(proxy.url(url), { signal: AbortSignal.timeout(PROXY_TIMEOUT) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.text();
+    const body = await proxy.extract(res);
+    if (!body) throw new Error('Empty body');
+    return body;
   });
 
   /* Promise.any resolves with the first fulfilled promise */
@@ -784,40 +796,91 @@ function loadForecast() {
 
 /* ─── Webcams (GW) ──────────────────────────────────────────────────────── */
 
-/* GW publishes a new set of images every 15 min under a Unix-timestamp path.
-   <img> loads don't require CORS headers, so we probe timestamps directly —
-   no third-party proxy needed. */
+/* GW publishes Beacon Hill webcam captures under /assets/_webcam-captures-60/<ts>/
+   (currently snap_c4, snap_c3, snap_c2 on a ~5-min cadence with variable ingest
+   seconds).  We first extract the exact URLs from the live GW page via proxy,
+   and fall back to direct parallel Image() probing if proxies are unavailable. */
 const GW_CAM_BASE   = 'https://www.gw.govt.nz/assets/_webcam-captures-60';
 const GW_CAM_LABELS = [
   'Beacon Hill – View 1', 'Beacon Hill – View 2', 'Beacon Hill – View 3',
   'Beacon Hill – View 4', 'Beacon Hill – View 5', 'Beacon Hill – View 6',
 ];
+const GW_SNAP_CAMS = [
+  { id: 'snap_c4', label: 'Beacon Hill – Camera 4' },
+  { id: 'snap_c3', label: 'Beacon Hill – Camera 3' },
+  { id: 'snap_c2', label: 'Beacon Hill – Camera 2' },
+];
 
-function gwCamUrl(ts, n) {
-  return `${GW_CAM_BASE}/${ts}/beacon${n}_c1-${ts}.jpg`;
+function gwSnapUrl(ts, camId) {
+  return `${GW_CAM_BASE}/${ts}/${camId}-${ts}.jpg`;
 }
 
-function checkImageLoads(src) {
+function gwCamLabel(src, rawCaption, index) {
+  const clean = (rawCaption || '').trim();
+  if (clean && !/^webcam\s+location$/i.test(clean)) return clean;
+  const snapMatch = src.match(/snap_c(\d+)/i);
+  if (snapMatch) return `Beacon Hill – Camera ${snapMatch[1]}`;
+  const beaconMatch = src.match(/beacon(\d+)/i);
+  if (beaconMatch) return `Beacon Hill – View ${beaconMatch[1]}`;
+  return GW_CAM_LABELS[index] || `Beacon Hill – View ${index + 1}`;
+}
+
+function extractGwImagesFromHtml(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  let nodes = [...doc.querySelectorAll('.webcam-captures img, .webcam-capture img')];
+  if (nodes.length === 0) {
+    nodes = [...doc.querySelectorAll('img[src*="_webcam-captures"], img[data-src*="_webcam-captures"]')];
+  }
+  const seen = new Set();
+  const cams = [];
+  for (const img of nodes) {
+    const raw = img.getAttribute('data-src') || img.getAttribute('src') || '';
+    const resolved = resolveUrl(raw, GW_URL);
+    if (!resolved || !isUsableImage(img, resolved)) continue;
+    const src = resolved.replace(/\?$/, '');
+    if (seen.has(src)) continue;
+    seen.add(src);
+    const caption = img.closest('figure')?.querySelector('figcaption')?.textContent
+      || img.alt || img.title || '';
+    cams.push({ src, label: gwCamLabel(src, caption, cams.length) });
+  }
+  return cams;
+}
+
+function checkImageLoads(src, timeoutMs = 5_000) {
   return new Promise(resolve => {
     const img = new Image();
-    img.onload  = () => resolve(true);
-    img.onerror = () => resolve(false);
+    const timer = setTimeout(() => { img.src = ''; resolve(false); }, timeoutMs);
+    const done = ok => { clearTimeout(timer); resolve(ok); };
+    img.onload  = () => done(true);
+    img.onerror = () => done(false);
     img.src = src;
   });
 }
 
-/* GW publishes images every 15 minutes (900 s).  Timestamps are offset +8 s
-   from 900-second boundaries (e.g. 1778146208 % 900 === 8).
-   Try the current window, then up to 5 previous windows (~75 min) as fallback. */
-async function findGwTimestamp() {
-  const STEP = 900, OFF = 8;
-  const base = Math.floor(Date.now() / 1000);
-  const current = Math.floor((base - OFF) / STEP) * STEP + OFF;
-  for (let i = 0; i <= 5; i++) {
-    const ts = current - i * STEP;
-    if (await checkImageLoads(gwCamUrl(ts, 1))) return ts;
+/* Fallback when CORS proxies fail: probe recent 5-minute windows (offsets 0..15 s)
+   in parallel via <img> loads (no CORS required). */
+async function findGwSnapImages() {
+  const STEP = 300;
+  const OFFSETS = [3, 4, 5, 6, 7, 2, 8, 1, 9, 0, 10, 11, 12, 13, 14, 15];
+  const now = Math.floor(Date.now() / 1000);
+  const currentWindow = Math.floor(now / STEP) * STEP;
+
+  for (let w = 0; w <= 3; w++) {
+    const base = currentWindow - w * STEP;
+    const candidates = OFFSETS.map(o => base + o).filter(ts => ts <= now + 5);
+    if (candidates.length === 0) continue;
+    try {
+      const ts = await Promise.any(candidates.map(async ts => {
+        if (await checkImageLoads(gwSnapUrl(ts, GW_SNAP_CAMS[0].id))) return ts;
+        throw new Error('404');
+      }));
+      return GW_SNAP_CAMS.map(cam => ({ src: gwSnapUrl(ts, cam.id), label: cam.label }));
+    } catch {
+      /* Try earlier 5-minute window */
+    }
   }
-  return null;
+  return [];
 }
 
 async function loadWebcams() {
@@ -825,31 +888,42 @@ async function loadWebcams() {
   hide('webcams-link');
   show('webcams-loading');
 
-  const ts = await findGwTimestamp();
-  if (ts !== null) {
+  let cams = [];
+  const html = await fetchViaProxy(`${GW_URL}?_=${Math.floor(Date.now() / 60_000)}`);
+  if (html) cams = extractGwImagesFromHtml(html);
+  if (cams.length === 0) cams = await findGwSnapImages();
+
+  if (cams.length > 0) {
     const grid = $('webcam-grid');
     grid.innerHTML = '';
-    for (let n = 1; n <= 6; n++) {
+    let pending = cams.length;
+    let visible = 0;
+    const onSettle = loaded => {
+      if (loaded) visible++;
+      if (--pending === 0 && visible === 0) showWebcamsLink();
+    };
+    cams.forEach(({ src, label }, i) => {
       const card = document.createElement('div');
       card.className = 'webcam-card fade-in';
-      card.style.animationDelay = `${(n - 1) * 50}ms`;
+      card.style.animationDelay = `${i * 50}ms`;
       const img = new Image();
-      img.src     = gwCamUrl(ts, n);
-      img.alt     = GW_CAM_LABELS[n - 1] || `Camera ${n}`;
+      img.src     = src;
+      img.alt     = label;
       img.loading = 'lazy';
-      img.onerror = () => card.remove();
+      img.onload  = () => onSettle(true);
+      img.onerror = () => { card.remove(); onSettle(false); };
       const lbl = Object.assign(document.createElement('div'),
-        { className: 'webcam-label', textContent: GW_CAM_LABELS[n - 1] || `Camera ${n}` });
+        { className: 'webcam-label', textContent: label });
       card.append(img, lbl);
       card.addEventListener('click', () => openLightbox(img.src, lbl.textContent));
       grid.appendChild(card);
-    }
+    });
     hide('webcams-loading');
     show('webcam-grid');
     return;
   }
 
-  /* Fall back to link card if no live timestamp found */
+  /* Fall back to link card if no live webcams found */
   hide('webcams-loading');
   showWebcamsLink();
 }
@@ -869,6 +943,10 @@ function refreshTora() {
   img.onload  = () => { img.classList.remove('hidden'); hide('tora-error'); };
   img.src = url.toString();
 }
+
+$('tora-img')?.addEventListener('click', e => {
+  if (e.currentTarget.src) openLightbox(e.currentTarget.src, 'Tora–Martinborough');
+});
 
 /* ─── Lightbox ─────────────────────────────────────────────────────────── */
 function openLightbox(src, label) {
